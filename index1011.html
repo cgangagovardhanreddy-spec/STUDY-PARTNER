@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyBot AI – Your Smart Study Assistant</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/pdfjs-dist@4.4.168/build/pdf.min.mjs" type="module"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Google Sans"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'Helvetica', 'Arial', 'sans-serif']
+                    },
+                    colors: {
+                        'gemini-blue': '#1a73e8',
+                        'gemini-blue-light': '#e8f0fe',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        body {
+            font-family: "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f8f9fa;
+        }
+        .dark body {
+            background-color: #131314;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+        .dark ::-webkit-scrollbar-thumb { background: #4b5563; }
+        .dark ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+        
+        textarea:focus, input:focus {
+            box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.2) !important;
+        }
+
+        /* Tab Animations */
+        .tab-content { animation: fadeIn 0.3s ease-in-out; }
+        .hidden-tab { display: none; }
+        .active-tab { display: block; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Toast Animations */
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes slideOut {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+        .toast-enter { animation: slideIn 0.3s ease-out forwards; }
+        .toast-leave { animation: slideOut 0.3s ease-in forwards; }
+
+        /* Markdown Styling - Gemini/ChatGPT inspired */
+        .markdown-body h1, .markdown-body h2, .markdown-body h3 {
+            font-weight: 600;
+            margin-top: 1.5em;
+            margin-bottom: 0.8em;
+            color: #1f2937;
+            border-bottom: 1px solid #e5e7eb;
+            padding-bottom: 0.3em;
+        }
+        .dark .markdown-body h1, .dark .markdown-body h2, .dark .markdown-body h3 {
+            color: #f3f4f6;
+            border-bottom-color: #374151;
+        }
+        .markdown-body h1 { font-size: 1.75em; }
+        .markdown-body h2 { font-size: 1.5em; }
+        .markdown-body h3 { font-size: 1.25em; }
+        .markdown-body p { margin-bottom: 1em; line-height: 1.7; }
+        .markdown-body ul, .markdown-body ol { padding-left: 1.5em; margin-bottom: 1em; line-height: 1.7; }
+        .markdown-body li > p { margin-bottom: 0.5em; }
+        .markdown-body pre {
+            background-color: #f3f4f6;
+            color: #111827;
+            padding: 1em;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            margin-bottom: 1.5em;
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+        }
+        .dark .markdown-body pre {
+            background-color: #1e293b;
+            color: #e2e8f0;
+        }
+        .markdown-body code:not(pre > code) {
+            font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+            background-color: rgba(175, 184, 193, 0.2);
+            color: #1f2937;
+            padding: 0.2em 0.4em;
+            border-radius: 6px;
+            font-size: 85%;
+        }
+        .dark .markdown-body code:not(pre > code) {
+            background-color: rgba(110, 118, 129, 0.2);
+            color: #c9d1d9;
+        }
+        .markdown-body a {
+            color: #2563eb;
+            text-decoration: underline;
+            font-weight: 500;
+        }
+        .dark .markdown-body a {
+            color: #60a5fa;
+        }
+        .markdown-body a:hover {
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body class="text-gray-800 dark:text-gray-200 min-h-screen flex flex-col">
+
+    <header class="bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm sticky top-0 z-40 border-b border-gray-200 dark:border-gray-700">
+        <div class="max-w-4xl mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="w-8"></div>
+            <div class="text-center">
+            <h1 class="text-xl font-medium flex justify-center items-center gap-2">
+                🤖 StudyBot AI
+            </h1>
+            <p class="text-gray-500 dark:text-gray-400 text-sm">Your Smart Study Assistant</p>
+            </div>
+            <button onclick="toggleDarkMode()" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors" title="Toggle Dark Mode">
+
+                <span class="hidden dark:inline">☀️</span>
+                <span class="dark:hidden">🌙</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 md:px-6 py-8">
+        
+        <div class="bg-white dark:bg-gray-800 shadow-lg rounded-xl p-6 border border-gray-200 dark:border-gray-700">
+            
+            <div class="relative flex bg-gray-100 dark:bg-gray-700 p-1 rounded-xl mb-6">
+                <div id="tab-slider" class="absolute top-1 bottom-1 left-1 bg-white dark:bg-gray-800 rounded-md shadow transition-transform duration-300 ease-out" style="width: calc((100% - 0.5rem) / 2);"></div>
+                <div id="tab-slider" class="absolute top-1 bottom-1 left-1 bg-white dark:bg-gray-800 rounded-md shadow transition-transform duration-300 ease-out" style="width: calc((100% - 0.5rem) / 3);"></div>
+                <button onclick="switchTab('text')" id="tab-btn-text" class="flex-1 py-2.5 px-4 rounded-md font-medium text-sm transition-colors relative z-10 text-gemini-blue dark:text-blue-400">
+                    📝 Text Question
+                    📝 Text
+                </button>
+            </div>
+
+            <div id="tab-text" class="tab-content active-tab">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2"></label>
+                    <select id="task-selector" class="w-full p-2.5 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-200 focus:ring-2 focus:ring-gemini-blue focus:border-transparent outline-none transition-all">
+                        <option value="qa">General Q&A</option>
+                        <option value="summarize">Summarize Notes</option>
+                        <option value="quiz">Create Quiz</option>
+                        <option value="planner">Exam Planner</option>
+                    </select>
+                </div>
+                <div class="relative">
+                    <textarea id="text-prompt" rows="8" placeholder="Type your question or paste your notes here..." class="w-full bg-gray-100 dark:bg-gray-900/50 border border-gray-300 dark:border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-gemini-blue focus:border-transparent outline-none resize-none transition-all dark:text-white"></textarea>
+                    <button onclick="copyInput()" class="absolute top-2 right-2 p-2 rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-500 dark:text-gray-300 transition-colors group" title="Copy Input Text">
+                        <svg class="w-5 h-5 group-hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div id="tab-pdf" class="tab-content hidden-tab">
+                <div id="pdf-drop-zone" class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-all group relative mb-4">
+                    <input type="file" id="pdf-file-input" accept="application/pdf" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                    <div id="pdf-upload-prompt" class="space-y-2">
+                        <div class="text-4xl">📄</div>
+                        <p class="text-sm font-medium text-gray-600 dark:text-gray-400">Drag & drop a PDF here, or click to browse</p>
+                        <p class="text-xs text-gray-400">The extracted text will be placed in the Text Question tab.</p>
+                    </div>
+                    <div id="pdf-file-display" class="hidden items-center justify-center text-sm"></div>
+                </div>
+            </div>
+
+            <div id="tab-image" class="tab-content hidden-tab">
+                <div id="drop-zone" class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-all group relative mb-4">
+                    <input type="file" id="file-input" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                    <div id="upload-prompt" class="space-y-2">
+                        <div class="text-4xl">📸</div>
+                        <p class="text-sm font-medium text-gray-600 dark:text-gray-400">Drag & drop an image here, or click to browse</p>
+                        <p class="text-xs text-gray-400">Supports JPG, PNG, WEBP</p>
+                    </div>
+                    <div id="image-preview-container" class="hidden relative w-full flex justify-center mt-2">
+                        <img id="image-preview" class="max-h-48 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700" src="" alt="Preview">
+                        <button onclick="clearImage(event)" class="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 shadow transition text-xs px-2">✕</button>
+                    </div>
+                </div>
+                <textarea id="image-prompt" rows="2" placeholder="Optional: Ask a specific question about this image..." class="w-full bg-gray-100 dark:bg-gray-900/50 border border-gray-300 dark:border-gray-600 rounded-lg p-3 focus:ring-2 focus:ring-gemini-blue focus:border-transparent outline-none resize-none transition-all dark:text-white"></textarea>
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-between items-center mt-6 gap-3">
+                <p class="text-xs text-gray-400 hidden sm:block">💡 Press <kbd class="bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-600">Enter</kbd> to submit</p>
+                <div class="flex w-full sm:w-auto gap-3">
+                    <button onclick="clearAll()" class="w-full sm:w-auto px-5 py-2 rounded-lg font-medium text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
+                        Clear
+                    </button>
+                    <button onclick="getAnswer()" id="submit-btn" class="w-full sm:w-auto px-5 py-2 rounded-lg font-medium text-white bg-gemini-blue hover:bg-opacity-90 transition-all flex justify-center items-center gap-2 focus:ring-4 focus:ring-blue-300 dark:focus:ring-blue-800">
+                        <span>Get Answer</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <div id="loading-section" class="hidden mt-8 text-center animate-pulse">
+            <div class="inline-block w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-2"></div>
+            <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Analyzing and generating answer...</p>
+        </div>
+
+        <div id="answer-section" class="hidden mt-8">
+            <div class="flex justify-between items-start mb-4 pb-4 border-b border-gray-200 dark:border-gray-700">
+                <div>
+                    <h3 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Original Query</h3>
+                    <p id="display-question" class="text-gray-700 dark:text-gray-300 text-sm italic border-l-2 border-gray-300 dark:border-gray-600 pl-4"></p>
+                </div>
+                <button onclick="copyAnswer()" class="ml-4 p-2 rounded-lg bg-gray-50 dark:bg-gray-700 hover:bg-gray-100 dark:hover:bg-gray-600 text-gray-500 dark:text-gray-300 transition-colors group" title="Copy Answer">
+                    <svg class="w-5 h-5 group-hover:text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                </button>
+            </div>
+            
+            <h3 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">AI Response</h3>
+            <div id="answer-content" class="markdown-body text-gray-800 dark:text-gray-200">
+                </div>
+        </div>
+
+    </main>
+
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <script type="module">
+        import * as pdfjsLib from 'https://unpkg.com/pdfjs-dist@4.4.168/build/pdf.min.mjs';
+        pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs`;
+
+        // --- CONFIGURATION ---
+        const API_KEY = 'AIzaSyCWYjKH_NoNmqDJU5KaXy4Ng05bANFiheM'; // REPLACE THIS WITH YOUR API KEY
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
+        
+        // --- STATE VARIABLES ---
+        let currentTab = 'text';
+        let base64ImageData = null;
+        let mimeType = null;
+        let rawAnswerText = "";
+        let currentQuizData = [];
+        let currentQuizScore = 0;
+
+        // --- DOM ELEMENTS ---
+        const elTabText = document.getElementById('tab-text');
+        const elTabImage = document.getElementById('tab-image');
+        const elTabPdf = document.getElementById('tab-pdf');
+        const btnTabText = document.getElementById('tab-btn-text');
+        const btnTabImage = document.getElementById('tab-btn-image');
+        const btnTabPdf = document.getElementById('tab-btn-pdf');
+        
+        const elTaskSelector = document.getElementById('task-selector');
+        const elTextInput = document.getElementById('text-prompt');
+        const elImageInput = document.getElementById('image-prompt');
+        const fileInput = document.getElementById('file-input');
+        const pdfFileInput = document.getElementById('pdf-file-input');
+
+        const dropZone = document.getElementById('drop-zone');
+        const pdfDropZone = document.getElementById('pdf-drop-zone');
+        const imagePreviewContainer = document.getElementById('image-preview-container');
+        const imagePreview = document.getElementById('image-preview');
+        const uploadPrompt = document.getElementById('upload-prompt');
+        const pdfUploadPrompt = document.getElementById('pdf-upload-prompt');
+        const pdfFileDisplay = document.getElementById('pdf-file-display');
+        
+        const loadingSection = document.getElementById('loading-section');
+        const answerSection = document.getElementById('answer-section');
+        const displayQuestion = document.getElementById('display-question');
+        const answerContent = document.getElementById('answer-content');
+        const submitBtn = document.getElementById('submit-btn');
+
+        // --- TASK-SPECIFIC PLACEHOLDERS ---
+        elTaskSelector.addEventListener('change', (e) => {
+            const selectedTask = e.target.value;
+            const placeholders = {
+                qa: 'Type your question or paste your notes here...',
+                summarize: 'Paste your notes here to summarize them...',
+                quiz: 'Paste your notes here to generate a quiz...',
+                planner: 'List your subjects, exam dates, and topics to create a study plan. E.g.,\nMaths Final - May 25th\n- Algebra\n- Calculus\n\nHistory Paper - June 1st\n- World War II\n- Cold War'
+            };
+            elTextInput.placeholder = placeholders[selectedTask] || placeholders.qa;
+        });
+
+        // --- TAB LOGIC ---
+        window.switchTab = function switchTab(tab) {
+            currentTab = tab;
+            const slider = document.getElementById('tab-slider');
+            const tabOrder = ['text', 'image'];
+            const tabOrder = ['text', 'image', 'pdf'];
+            const index = tabOrder.indexOf(tab);
+            if (slider) {
+                slider.style.transform = `translateX(${index * 100}%)`;
+            }
+
+            const tabs = {
+                text: { btn: btnTabText, panel: elTabText },
+                image: { btn: btnTabImage, panel: elTabImage }
+                image: { btn: btnTabImage, panel: elTabImage },
+                pdf: { btn: btnTabPdf, panel: elTabPdf }
+            };
+
+            for (const key in tabs) {
+                if (key === tab) {
+                    tabs[key].panel.classList.replace('hidden-tab', 'active-tab');
+                    tabs[key].btn.className = "flex-1 py-2.5 px-4 rounded-md font-medium text-sm transition-colors relative z-10 text-gemini-blue dark:text-blue-400";
+                } else {
+                    tabs[key].panel.classList.replace('active-tab', 'hidden-tab');
+                    tabs[key].btn.className = "flex-1 py-2.5 px-4 rounded-md font-medium text-sm transition-colors relative z-10 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200";
+                }
+            }
+        }
+
+        // --- FILE UPLOAD LOGIC ---
+        function handleFile(file) {
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('Please upload a valid image file.', 'error');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const dataUrl = e.target.result;
+                // Extract base64 and mime
+                const parts = dataUrl.split(',');
+                mimeType = parts[0].split(':')[1].split(';')[0];
+                base64ImageData = parts[1];
+                
+                // Update UI
+                imagePreview.src = dataUrl;
+                uploadPrompt.classList.add('hidden');
+                imagePreviewContainer.classList.remove('hidden');
+                showToast('Image attached successfully!', 'success');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+
+        // Drag & Drop
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-blue-500', 'bg-blue-50', 'dark:bg-blue-900/20');
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+            dropZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-blue-500', 'bg-blue-50', 'dark:bg-blue-900/20');
+            });
+        });
+        dropZone.addEventListener('drop', (e) => {
+            if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+        });
+
+        window.clearImage = function clearImage(e) {
+            if(e) e.preventDefault();
+            fileInput.value = "";
+            base64ImageData = null;
+            mimeType = null;
+            imagePreview.src = "";
+            imagePreviewContainer.classList.add('hidden');
+            uploadPrompt.classList.remove('hidden');
+        }
+
+        // --- PDF LOGIC ---
+        async function handlePdfFile(file) {
+            if (!file) return;
+            if (file.type !== 'application/pdf') {
+                showToast('Please upload a valid PDF file.', 'error');
+                return;
+            }
+            showToast(`Extracting text from "${file.name}"...`, 'info');
+
+            pdfUploadPrompt.classList.add('hidden');
+            pdfFileDisplay.classList.remove('hidden');
+            pdfFileDisplay.innerHTML = `
+                <span class="font-medium text-gray-700 dark:text-gray-300">${file.name}</span>
+                <button onclick="clearPdf(event)" class="ml-3 text-red-500 hover:text-red-700 font-bold" title="Remove PDF">✕</button>
+            `;
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const typedarray = new Uint8Array(e.target.result);
+                try {
+                    const pdf = await pdfjsLib.getDocument({data: typedarray}).promise;
+                    let fullText = '';
+                    for (let i = 1; i <= pdf.numPages; i++) {
+                        const page = await pdf.getPage(i);
+                        const textContent = await page.getTextContent();
+                        const pageText = textContent.items.map(item => item.str).join(' ');
+                        fullText += pageText + '\n\n';
+                    }
+                    elTextInput.value = fullText.trim();
+                    showToast('PDF text extracted successfully!', 'success');
+                    switchTab('text');
+                } catch (error) {
+                    console.error('Error parsing PDF:', error);
+                    showToast('Could not extract text from PDF.', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        window.clearPdf = function clearPdf(e) {
+            if (e) e.stopPropagation();
+            pdfFileInput.value = "";
+            pdfUploadPrompt.classList.remove('hidden');
+            pdfFileDisplay.classList.add('hidden');
+            pdfFileDisplay.innerHTML = '';
+        }
+
+        pdfFileInput.addEventListener('change', (e) => handlePdfFile(e.target.files[0]));
+        pdfDropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            pdfDropZone.classList.add('border-blue-500', 'bg-blue-50', 'dark:bg-blue-900/20');
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+            pdfDropZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                pdfDropZone.classList.remove('border-blue-500', 'bg-blue-50', 'dark:bg-blue-900/20');
+            });
+        });
+        pdfDropZone.addEventListener('drop', (e) => {
+            if (e.dataTransfer.files.length) handlePdfFile(e.dataTransfer.files[0]);
+        });
+
+        // --- APP LOGIC ---
+        window.clearAll = function clearAll() {
+            elTextInput.value = "";
+            elImageInput.value = "";
+            clearImage();
+            clearPdf();
+            elTaskSelector.value = 'qa';
+            elTaskSelector.dispatchEvent(new Event('change'));
+            answerSection.classList.add('hidden');
+            loadingSection.classList.add('hidden');
+            showToast('All fields cleared.', 'success');
+        }
+
+        // Basic Markdown Parser (Vanilla JS alternative to Marked.js)
+        function parseMarkdown(md) {
+            // Escape HTML tags to prevent XSS
+            md = md.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            
+            // Code blocks
+            md = md.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+            // Inline code
+            md = md.replace(/`([^`]+)`/g, '<code>$1</code>');
+            // Headers
+            md = md.replace(/^### (.*$)/gim, '<h3>$1</h3>');
+            md = md.replace(/^## (.*$)/gim, '<h2>$1</h2>');
+            md = md.replace(/^# (.*$)/gim, '<h1>$1</h1>');
+            // Bold
+            md = md.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            // Italic
+            md = md.replace(/\*(.*?)\*/g, '<em>$1</em>');
+            // Links
+            md = md.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+            // Unordered Lists
+            md = md.replace(/^\s*[-*]\s+(.*)$/gim, '<ul><li>$1</li></ul>');
+            md = md.replace(/<\/ul>\n<ul>/g, '\n'); // Merge adjacent lists
+            // Ordered Lists
+            md = md.replace(/^\s*\d+\.\s+(.*)$/gim, '<ol><li>$1</li></ol>');
+            md = md.replace(/<\/ol>\n<ol>/g, '\n'); // Merge adjacent lists
+            // Paragraphs & Line Breaks
+            md = md.split('\n\n').map(p => {
+                if(p.startsWith('<pre') || p.startsWith('<ul') || p.startsWith('<ol') || p.startsWith('<h')) return p;
+                if(p.startsWith('<pre') || p.startsWith('<ul') || p.startsWith('<ol') || p.startsWith('<h') || p.includes('$')) return p;
+                return `<p>${p.replace(/\n/g, '<br>')}</p>`;
+            }).join('');
+            
+            return md;
+        }
+
+        window.getAnswer = async function getAnswer() {
+            if (API_KEY === 'YOUR_GEMINI_API_KEY_HERE' || !API_KEY) {
+                showToast('Developer: Please set your Gemini API Key in the code!', 'error');
+                return;
+            }
+
+            let originalQuery = "";
+            let promptText = "";
+            let payload = null;
+
+            if (currentTab === 'text') {
+                promptText = elTextInput.value.trim();
+                originalQuery = elTextInput.value.trim();
+                if (!originalQuery) return showToast('Please enter question or notes.', 'error');
+
+                const selectedTask = elTaskSelector.value;
+
+                switch(selectedTask) {
+                    case 'summarize':
+                        promptText = `Summarize the following notes in a clear and concise way:\n\n---\n\n${originalQuery}`;
+                        break;
+                    case 'quiz':
+                        promptText = `Generate 5 multiple-choice questions based on the following content.
+Return the response as a raw JSON array of objects (no markdown code blocks).
+Each object must have:
+- "question": The question text.
+- "options": An array of 4 options.
+- "correctAnswer": The exact string of the correct option.
+- "explanation": A brief explanation of why the answer is correct.
+
+Content:
+${originalQuery}`;
+                        break;
+                    case 'planner':
+                        promptText = `Create a detailed study schedule based on the following information. The schedule should be structured, realistic, and include time for revisions. Information:\n\n---\n\n${originalQuery}`;
+                        break;
+                    case 'qa':
+                    default:
+                        promptText = originalQuery;
+                        break;
+                }
+                
+                payload = {
+                    contents: [{ parts: [{ text: promptText }] }]
+                };
+            } else if (currentTab === 'image') {
+                originalQuery = elImageInput.value.trim();
+                promptText = originalQuery || "Analyze this image and explain what it is or solve the problem shown.";
+                if (!base64ImageData) return showToast('Please upload an image first.', 'error');
+                
+                payload = {
+                    contents: [{
+                        parts: [ // For multimodal, it's often best to send image data first
+                            { inline_data: { mime_type: mimeType, data: base64ImageData } },
+                            { text: promptText }
+                        ]
+                    }]
+                };
+
+                if (!originalQuery) {
+                    originalQuery = "[Image Analysis]";
+                }
+            }
+
+            // UI Loading state
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Generating...';
+            answerSection.classList.add('hidden');
+            loadingSection.classList.remove('hidden');
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error?.message || 'API Error');
+                }
+
+                const data = await response.json();
+                rawAnswerText = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response generated.";
+
+                // Update UI
+                displayQuestion.textContent = originalQuery;
+                
+                // Handle Quiz Rendering
+                if (elTaskSelector.value === 'quiz') {
+                    try {
+                        // Clean up markdown if present
+                        const jsonStr = rawAnswerText.replace(/```json/g, '').replace(/```/g, '').trim();
+                        const quizData = JSON.parse(jsonStr);
+                        currentQuizData = quizData;
+                        renderQuiz(quizData);
+                    } catch (e) {
+                        console.warn("Failed to parse quiz JSON, falling back to markdown", e);
+                        answerContent.innerHTML = parseMarkdown(rawAnswerText);
+                    }
+                } else {
+                    answerContent.innerHTML = parseMarkdown(rawAnswerText);
+                }
+                
+                loadingSection.classList.add('hidden');
+                answerSection.classList.remove('hidden');
+                
+                // Render LaTeX MathJax
+                if(window.MathJax) {
+                    MathJax.typesetPromise([answerContent]).catch((err) => console.log('MathJax error:', err));
+                }
+                
+                // Scroll to answer
+                answerSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                showToast('Answer generated successfully!', 'success');
+
+            } catch (error) {
+                console.error("Fetch error:", error);
+                loadingSection.classList.add('hidden');
+                showToast(`Error: ${error.message}`, 'error');
+            } finally {
+                // Reset button state
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<span>Get Answer</span> <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>`;
+            }
+        }
+
+        window.copyAnswer = function copyAnswer() {
+            if (!rawAnswerText) return;
+            navigator.clipboard.writeText(rawAnswerText).then(() => {
+                showToast('Answer copied to clipboard!', 'success');
+            }).catch(() => {
+                showToast('Failed to copy text.', 'error');
+            });
+        }
+        
+        window.copyInput = function copyInput() {
+            const text = elTextInput.value;
+            if (!text) return;
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('Input text copied to clipboard!', 'success');
+            }).catch(() => {
+                showToast('Failed to copy text.', 'error');
+            });
+        }
+
+        // --- QUIZ LOGIC ---
+        window.renderQuiz = function(questions) {
+            if (!Array.isArray(questions)) return;
+            currentQuizScore = 0;
+            
+            let html = `
+                <div class="mb-6 bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                    <div class="flex justify-between text-sm font-medium text-gray-500 dark:text-gray-400 mb-2">
+                        <span>Quiz Progress</span>
+                        <span id="quiz-progress-text">1/${questions.length}</span>
+                    </div>
+                    <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
+                        <div id="quiz-progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: ${(1/questions.length)*100}%"></div>
+                    </div>
+                </div>
+                <div class="space-y-8">`;
+            questions.forEach((q, index) => {
+                const isLast = index === questions.length - 1;
+                const isFirst = index === 0;
+                const hiddenClass = isFirst ? '' : 'hidden';
+
+                html += `
+                    <div id="quiz-q-${index}" class="quiz-question-card ${hiddenClass} bg-white dark:bg-gray-800 p-6 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div class="flex justify-between items-center mb-4">
+                            <h4 class="font-semibold text-lg text-gray-800 dark:text-gray-200">
+                                <span class="text-blue-500">Question ${index + 1}</span> <span class="text-gray-400 text-sm">/ ${questions.length}</span>
+                            </h4>
+                        </div>
+                        
+                        <p class="text-lg mb-6 text-gray-700 dark:text-gray-300">${q.question}</p>
+
+                        <div class="space-y-3" id="question-${index}">
+                            ${q.options.map((opt) => {
+                                // Escape quotes for the attribute
+                                const isCorrect = opt === q.correctAnswer;
+                                return `
+                                <button onclick="checkAnswer(this)" 
+                                    data-is-correct="${isCorrect}"
+                                    class="quiz-option w-full text-left p-4 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-blue-50 dark:hover:bg-gray-700 transition-all text-gray-700 dark:text-gray-300 flex justify-between items-center group">
+                                    <span>${opt}</span>
+                                    <span class="status-icon font-bold"></span>
+                                </button>
+                                `;
+                            }).join('')}
+                        </div>
+                        
+                        <div class="feedback hidden mt-6 p-4 rounded-lg text-sm border">
+                            <p class="font-bold mb-1 feedback-title"></p>
+                            <p class="text-gray-700 dark:text-gray-300">${q.explanation}</p>
+                        </div>
+
+                        <div class="mt-8 flex justify-between items-center pt-4 border-t border-gray-100 dark:border-gray-700">
+                            <button onclick="navigateQuiz(${index - 1})" 
+                                class="px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 transition-colors ${isFirst ? 'invisible' : ''}">
+                                ← Previous
+                            </button>
+                            ${!isLast ? `
+                            <button onclick="navigateQuiz(${index + 1})" class="px-6 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
+                                Next →
+                            </button>
+                            ` : `
+                            <button onclick="showToast('Quiz Completed!', 'success')" class="px-6 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors">
+                            <button onclick="finishQuiz()" class="px-6 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors">
+                                Finish
+                            </button>
+                            `}
+                        </div>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            answerContent.innerHTML = html;
+        }
+
+        window.navigateQuiz = function(index) {
+            const cards = document.querySelectorAll('.quiz-question-card');
+            cards.forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById(`quiz-q-${index}`);
+            if (target) target.classList.remove('hidden');
+            
+            const progressBar = document.getElementById('quiz-progress-bar');
+            const progressText = document.getElementById('quiz-progress-text');
+            if (progressBar && progressText) {
+                progressBar.style.width = `${((index + 1) / cards.length) * 100}%`;
+                progressText.textContent = `${index + 1}/${cards.length}`;
+            }
+        }
+
+        window.checkAnswer = function(btn) {
+            const container = btn.closest('.space-y-3');
+            if (container.classList.contains('answered')) return; // Prevent multiple clicks
+            container.classList.add('answered');
+
+            const allBtns = container.querySelectorAll('button');
+            const feedback = container.nextElementSibling;
+            const isCorrect = btn.dataset.isCorrect === 'true';
+
+            allBtns.forEach(b => {
+                b.disabled = true;
+                b.classList.remove('hover:bg-blue-50', 'dark:hover:bg-gray-700');
+                b.classList.add('cursor-default', 'opacity-60');
+                
+                if (b.dataset.isCorrect === 'true') {
+                    b.classList.remove('opacity-60');
+                    b.classList.add('bg-green-100', 'border-green-500', 'text-green-800', 'dark:bg-green-900/40', 'dark:border-green-500', 'dark:text-green-200');
+                    b.querySelector('.status-icon').textContent = '✓';
+                }
+            });
+
+            if (!isCorrect) {
+                btn.classList.remove('opacity-60');
+                btn.classList.add('bg-red-100', 'border-red-500', 'text-red-800', 'dark:bg-red-900/40', 'dark:border-red-500', 'dark:text-red-200');
+                btn.querySelector('.status-icon').textContent = '✕';
+                
+                feedback.classList.remove('hidden');
+                feedback.classList.add('bg-red-50', 'border-red-200', 'dark:bg-red-900/20', 'dark:border-red-800');
+                feedback.querySelector('.feedback-title').textContent = "Incorrect";
+                feedback.querySelector('.feedback-title').classList.add('text-red-600', 'dark:text-red-400');
+            } else {
+                feedback.classList.remove('hidden');
+                feedback.classList.add('bg-green-50', 'border-green-200', 'dark:bg-green-900/20', 'dark:border-green-800');
+                feedback.querySelector('.feedback-title').textContent = "Correct!";
+                feedback.querySelector('.feedback-title').classList.add('text-green-600', 'dark:text-green-400');
+                currentQuizScore++;
+            }
+        }
+
+        window.finishQuiz = function() {
+            const percentage = Math.round((currentQuizScore / currentQuizData.length) * 100);
+            let title, message, imageSrc, colorClass;
+            
+            if (currentQuizScore === currentQuizData.length) {
+                title = "Congratulations! 🎉";
+                message = "You got a perfect score! You're a master of this topic.";
+                imageSrc = "https://cdn3d.iconscout.com/3d/free/thumb/free-trophy-3811626-3179427.png";
+                colorClass = "text-yellow-500";
+            } else {
+                title = "Good Effort! 💪";
+                message = `You got ${currentQuizScore} out of ${currentQuizData.length} correct. Keep practicing!`;
+                imageSrc = "https://cdn3d.iconscout.com/3d/free/thumb/free-thumb-up-3811624-3179425.png";
+                colorClass = "text-blue-500";
+            }
+
+            const html = `
+                <div class="flex flex-col items-center justify-center text-center p-8 animate-fadeIn">
+                    <img src="${imageSrc}" alt="Result" class="w-48 h-48 object-contain mb-6 drop-shadow-lg animate-bounce">
+                    <h2 class="text-3xl font-bold ${colorClass} mb-2">${title}</h2>
+                    <p class="text-xl text-gray-600 dark:text-gray-300 mb-6">${message}</p>
+                    <div class="w-full max-w-md bg-gray-200 dark:bg-gray-700 rounded-full h-4 mb-8">
+                        <div class="bg-blue-600 h-4 rounded-full transition-all duration-1000" style="width: ${percentage}%"></div>
+                    </div>
+                    <button onclick="renderQuiz(currentQuizData)" class="px-8 py-3 rounded-xl font-bold text-white bg-gemini-blue hover:bg-blue-600 transition-transform hover:scale-105 shadow-lg flex items-center gap-2">
+                        🔄 Restart Quiz
+                    </button>
+                </div>
+            `;
+            answerContent.innerHTML = html;
+            document.getElementById('answer-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // --- TOAST NOTIFICATIONS ---
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let bgColor, icon;
+            switch(type) {
+                case 'error':
+                    bgColor = 'bg-red-500'; icon = '⚠'; break;
+                case 'info':
+                    bgColor = 'bg-blue-500'; icon = 'ℹ️'; break;
+                case 'success':
+                default:
+                    bgColor = 'bg-green-500'; icon = '✓'; break;
+            }
+            
+            toast.className = `toast-enter flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-white text-sm font-medium ${bgColor}`;
+            toast.innerHTML = `<span class="font-bold text-lg">${icon}</span> ${message}`;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.replace('toast-enter', 'toast-leave');
+                setTimeout(() => toast.remove(), 300); // Wait for animation finish
+            }, 3000);
+        }
+
+        // --- DARK MODE LOGIC ---
+        window.toggleDarkMode = function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+        }
+
+        // --- KEYBOARD SHORTCUT (Enter) ---
+        // --- KEYBOARD SHORTCUT (Ctrl+Enter) ---
+        document.addEventListener('keydown', (e) => {
+            if ((e.target.id === 'text-prompt' || e.target.id === 'image-prompt') && e.key === 'Enter' && !e.shiftKey) {
+            if ((e.key === 'Enter') && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                getAnswer();
+            }
+        });
+
+        // --- PASTE IMAGE LOGIC ---
+        document.addEventListener('paste', (e) => {
+            if (currentTab !== 'image') return;
+
+            const items = e.clipboardData.items;
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf('image') !== -1) {
+                    const file = items[i].getAsFile();
+                    if (file) {
+                        handleFile(file);
+                        e.preventDefault(); // Prevent pasting as text
+                        showToast('Image pasted from clipboard!', 'success');
+                        return; // Handle first image found
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
